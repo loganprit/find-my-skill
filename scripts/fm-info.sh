@@ -32,7 +32,7 @@ info_btn=$(echo "$result" | jq -r '
 if [ -n "$info_btn" ] && [ "$info_btn" != "null" ]; then
     info_id=$(echo "$info_btn" | jq -r '.id')
     echo "Found info button, clicking..." >&2
-    peekaboo click --on "$info_id" --window-id "$window_id" >/dev/null 2>&1
+    peekaboo click --on "$info_id" --window-id "$window_id" >/dev/null
     sleep 0.5
 else
     echo "Note: Could not find info button via accessibility." >&2

@@ -14,11 +14,13 @@ PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET:-\$HOME/Library/Application Sup
 PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET//\$HOME/$HOME}"
 export PEEKABOO_BRIDGE_SOCKET
 
-# Validate position is a 1-based integer (0 would click the tab bar)
-if ! [[ "$POSITION" =~ ^[1-9][0-9]*$ ]]; then
+# Validate position is a 1-based decimal integer (0 would click the tab bar).
+# 10# reads zero-padded input like 08 as decimal, not octal.
+if ! [[ "$POSITION" =~ ^[0-9]+$ ]] || (( 10#$POSITION < 1 )); then
     echo "Error: Position must be a positive integer (1, 2, 3, ...)" >&2
     exit 1
 fi
+POSITION=$((10#$POSITION))
 
 # Switch to the requested tab
 "$SCRIPT_DIR/fm-tab.sh" "$TAB" >/dev/null

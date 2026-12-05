@@ -20,6 +20,6 @@ if [ -z "$window_id" ]; then
 fi
 
 # Capture using window ID
-peekaboo image --window-id "$window_id" --path "$OUTPUT_PATH" 2>&1
+peekaboo image --window-id "$window_id" --path "$OUTPUT_PATH"
 
 echo "$OUTPUT_PATH"

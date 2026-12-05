@@ -36,9 +36,10 @@ Find My hides sidebar names from accessibility, so you pick entries by their
 3. `./scripts/fm-info.sh` only when the user needs the entry's details or
    actions.
 
-Play a sound only when the user explicitly asks:
-`./scripts/fm-play-sound.sh <position>`. Exit status 2 means the control wasn't
-found and no sound played. Say so, and pass on the manual steps it prints.
+Play a sound only when the user explicitly asks, and only for an AirTag or other
+entry in the `items` tab: `./scripts/fm-play-sound.sh <position>` always uses
+that tab's position. Exit status 2 means the control wasn't found and no sound
+played. Say so, and pass on the manual steps it prints.
 
 If a script fails or a click misses, read
 [references/troubleshooting.md](references/troubleshooting.md).
