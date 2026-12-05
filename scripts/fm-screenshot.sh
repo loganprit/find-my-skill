@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-OUTPUT_PATH="${1:-/tmp/findmy.png}"
+OUTPUT_PATH="${1:-${FM_OUTPUT_DIR:-/tmp}/findmy.png}"
 
 # Set bridge socket path - expand $HOME if present in value
 PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET:-\$HOME/Library/Application Support/OpenClaw/bridge.sock}"
@@ -20,6 +20,6 @@ if [ -z "$window_id" ]; then
 fi
 
 # Capture using window ID
-peekaboo image --window-id "$window_id" --path "$OUTPUT_PATH" 2>&1
+peekaboo image --window-id "$window_id" --path "$OUTPUT_PATH"
 
 echo "$OUTPUT_PATH"

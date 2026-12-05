@@ -42,6 +42,6 @@ abs_y=$((win_y + TAB_Y))
 # Switch to Find My and click
 peekaboo app switch --to "Find My" >/dev/null 2>&1
 sleep 0.2
-peekaboo click --coords "${abs_x},${abs_y}" 2>&1
+peekaboo click --coords "${abs_x},${abs_y}"
 
 echo "Switched to $TAB tab"

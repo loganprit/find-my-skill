@@ -17,7 +17,7 @@ PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET//\$HOME/$HOME}"
 export PEEKABOO_BRIDGE_SOCKET
 
 # Select the item
-"$SCRIPT_DIR/fm-select-item.sh" "$POSITION" "$TAB" >/dev/null 2>&1
+"$SCRIPT_DIR/fm-select-item.sh" "$POSITION" "$TAB" >/dev/null
 sleep 0.5
 
 # Capture screenshot showing the location

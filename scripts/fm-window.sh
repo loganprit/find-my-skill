@@ -1,5 +1,6 @@
 #!/bin/bash
 # Get Find My window info (id, bounds)
+# Usage: fm-window.sh
 # Returns JSON with window_id, x, y, width, height
 
 set -euo pipefail

@@ -36,4 +36,4 @@ abs_y=$((win_y + REL_Y))
 # Ensure Find My is focused and click
 peekaboo app switch --to "Find My" >/dev/null 2>&1
 sleep 0.1
-peekaboo click --coords "${abs_x},${abs_y}" 2>&1
+peekaboo click --coords "${abs_x},${abs_y}"

@@ -18,32 +18,28 @@ metadata:
 
 # Find My
 
-Control the native Find My app with the bundled scripts. Run them from
-`{skillDir}` with Find My and OpenClaw.app open.
+Run the bundled scripts from `{skillDir}` with Find My and OpenClaw.app open.
+They drive the visible UI, so they take over the mouse while running.
 
-This workflow exposes private location data and saves local screenshots. Show
-only the location needed for the user's request and do not send screenshots or
-location data elsewhere without authorization. Visible UI automation controls the
-mouse while it runs.
+Location data and screenshots are private. Show only the location the request
+needs, and don't send screenshots or location data anywhere without permission.
 
 ## Locate something
 
-Find My does not reliably expose sidebar names through accessibility APIs, so
-selection is positional. These examples use the `devices` tab; substitute
-`people` or `items` when needed. Replace `POSITION` with the selected sidebar
-entry number:
+Find My hides sidebar names from accessibility, so you pick entries by their
+1-based position in the sidebar. Tabs: `people`, `devices`, `items`.
 
-1. Run `./scripts/fm-list.sh devices` and inspect its screenshot.
-2. Identify the requested entry's position. Do not guess when the screenshot is
-   ambiguous.
-3. Run `./scripts/fm-locate.sh POSITION devices` and inspect the
-   resulting location screenshot.
-4. Run `./scripts/fm-info.sh` only when the user needs the selected entry's
-   details or actions.
+1. `./scripts/fm-list.sh <tab>`, then read the screenshot to find the entry's
+   position. If the screenshot is ambiguous, ask instead of guessing.
+2. `./scripts/fm-locate.sh <position> <tab>`, then read the location from the
+   screenshot.
+3. `./scripts/fm-info.sh` only when the user needs the entry's details or
+   actions.
 
-For an explicit request to make an AirTag or item audible, run
-`./scripts/fm-play-sound.sh POSITION`. Report when the script could not identify
-the Play Sound control instead of claiming it succeeded.
+Play a sound only when the user explicitly asks, and only for an AirTag or other
+entry in the `items` tab: `./scripts/fm-play-sound.sh <position>` always uses
+that tab's position. Exit status 2 means the control wasn't found and no sound
+played. Say so, and pass on the manual steps it prints.
 
-For script roles, coordinate fallback, and failures, read
+If a script fails or a click misses, read
 [references/troubleshooting.md](references/troubleshooting.md).
