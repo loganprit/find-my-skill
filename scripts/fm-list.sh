@@ -16,7 +16,7 @@ PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET//\$HOME/$HOME}"
 export PEEKABOO_BRIDGE_SOCKET
 
 # Switch to the requested tab
-"$SCRIPT_DIR/fm-tab.sh" "$TAB" >/dev/null 2>&1
+"$SCRIPT_DIR/fm-tab.sh" "$TAB" >/dev/null
 sleep 0.3
 
 # Capture screenshot
@@ -26,13 +26,5 @@ output_path="$OUTPUT_DIR/findmy-${TAB}-list-${timestamp}.png"
 
 echo "Screenshot saved: $output_path"
 echo ""
-echo "Note: Find My's sidebar items aren't exposed via accessibility APIs."
-echo "View the screenshot to see available ${TAB}."
-echo ""
-echo "Sidebar layout (approximate Y positions from window top):"
-echo "  - First item:  y ≈ 120"
-echo "  - Second item: y ≈ 174"
-echo "  - Third item:  y ≈ 228"
-echo "  - (spacing: ~54px per item)"
-echo ""
-echo "Use fm-click.sh 150 <y> to select an item."
+echo "Sidebar names aren't exposed via accessibility; read them from the screenshot."
+echo "Then select by 1-based position: fm-locate.sh <position> $TAB"

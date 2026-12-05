@@ -1,0 +1,21 @@
+#!/bin/bash
+# Fake peekaboo for tests. Logs each call to $FM_TEST_LOG and answers from
+# $FM_TEST_WINDOW ("none" = no Find My window) and $FM_TEST_BUTTONS (JSON array).
+set -euo pipefail
+printf '%s\n' "$*" >> "$FM_TEST_LOG"
+printf 'socket=%s\n' "${PEEKABOO_BRIDGE_SOCKET:-}" >> "$FM_TEST_LOG.env"
+case "$1 ${2:-}" in
+  "window list")
+    if [ "${FM_TEST_WINDOW:-}" = none ]; then
+      echo '{"data":{"windows":[]}}'
+    else
+      echo '{"data":{"windows":[{"window_id":4242,"bounds":{"x":100,"y":200,"width":900,"height":700}}]}}'
+    fi ;;
+  "see "*) printf '{"data":{"ui_elements":%s}}\n' "${FM_TEST_BUTTONS:-[]}" ;;
+  "image "*)
+    while [ $# -gt 0 ]; do
+      if [ "$1" = --path ]; then : > "$2"; fi
+      shift
+    done ;;
+  *) ;;
+esac
