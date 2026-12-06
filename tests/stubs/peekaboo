@@ -1,0 +1,44 @@
+#!/bin/bash
+# Fake peekaboo for tests. Logs each call to $FM_TEST_LOG and answers from
+# $FM_TEST_WINDOW ("none" = no Find My window) and $FM_TEST_BUTTONS (JSON array).
+# $FM_TEST_FAIL_CLICK: a click whose arguments contain this string fails (exit 17).
+# $FM_TEST_FAIL_IMAGE: when set, every capture fails (exit 19).
+set -euo pipefail
+printf '%s\n' "$*" >> "$FM_TEST_LOG"
+printf 'socket=%s\n' "${PEEKABOO_BRIDGE_SOCKET:-}" >> "$FM_TEST_LOG.env"
+case "$1 ${2:-}" in
+  "window list")
+    if [ "${FM_TEST_WINDOW:-}" = none ]; then
+      echo '{"data":{"windows":[]}}'
+    else
+      echo '{"data":{"windows":[{"window_id":4242,"bounds":{"x":100,"y":200,"width":900,"height":700}}]}}'
+    fi ;;
+  "see "*) printf '{"data":{"ui_elements":%s}}\n' "${FM_TEST_BUTTONS:-[]}" ;;
+  "click "*)
+    if [ -n "${FM_TEST_FAIL_CLICK:-}" ] && [[ "$*" == *"$FM_TEST_FAIL_CLICK"* ]]; then
+      echo "Error: click injection denied" >&2
+      exit 17
+    fi ;;
+  "image "*)
+    if [ -n "${FM_TEST_FAIL_IMAGE:-}" ]; then
+      echo "Error: capture failed" >&2
+      exit 19
+    fi
+    # Only a capture of the Find My window (4242) to an explicit path succeeds.
+    window_id="" path=""
+    shift
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --window-id) window_id="${2:-}"; shift ;;
+        --path) path="${2:-}"; shift ;;
+        *) echo "Error: unexpected image argument '$1'" >&2; exit 64 ;;
+      esac
+      shift
+    done
+    if [ "$window_id" != 4242 ] || [ -z "$path" ]; then
+      echo "Error: image needs --window-id 4242 and --path" >&2
+      exit 64
+    fi
+    : > "$path" ;;
+  *) ;;
+esac
