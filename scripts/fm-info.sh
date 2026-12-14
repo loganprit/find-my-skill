@@ -1,51 +1,33 @@
 #!/bin/bash
-# Open info panel for currently selected item and capture screenshot
+# Open the details panel for the currently selected entry and capture a screenshot
 # Usage: fm-info.sh [output_path]
-# Run after selecting an item with fm-select-item.sh
+# Run after selecting an entry with fm-select-item.sh or fm-locate.sh
 
 set -euo pipefail
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OUTPUT_DIR="${FM_OUTPUT_DIR:-/tmp}"
+source "$SCRIPT_DIR/fm-lib.bash"
+
 OUTPUT_PATH="${1:-$OUTPUT_DIR/findmy-info-$(date +%s).png}"
 
-# Set bridge socket path - expand $HOME if present in value
-PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET:-\$HOME/Library/Application Support/OpenClaw/bridge.sock}"
-PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET//\$HOME/$HOME}"
-export PEEKABOO_BRIDGE_SOCKET
-
-# Get window info
-window_info=$("$SCRIPT_DIR/fm-window.sh")
-window_id=$(echo "$window_info" | jq -r '.window_id')
-
-# Try to find the info button using peekaboo see
-result=$(peekaboo see --window-id "$window_id" --json 2>/dev/null)
-
-# Look for info button (various possible labels)
-info_btn=$(echo "$result" | jq -r '
-  [.data.ui_elements // .ui_elements // [] | .[] |
-   select(.is_actionable == true) |
-   select(.description != null) |
-   select(.description | test("info|detail|more"; "i"))] |
-  first // empty')
-
-if [ -n "$info_btn" ] && [ "$info_btn" != "null" ]; then
-    info_id=$(echo "$info_btn" | jq -r '.id')
-    echo "Found info button, clicking..." >&2
-    peekaboo click --on "$info_id" --window-id "$window_id" >/dev/null
-    sleep 0.5
+win=$(fm_window)
+rc=0
+fm_row_action "$win" "Open Details" || rc=$?
+if [ "$rc" -eq 0 ]; then
+    echo "Opened the selected entry's details." >&2
+    sleep 1
+elif [ "$rc" -eq 3 ]; then
+    token=$(fm_controls "$win" "info|details" '^\s*(more )?info\s*$|^\s*(open |show )?details\s*$' | head -n 1)
+    if [ -n "$token" ]; then
+        fm_click_token "$win" "$token"
+        echo "Clicked an info control." >&2
+        sleep 1
+    else
+        echo "Note: The selected entry publishes no details action, and no info control was found." >&2
+        echo "Select an entry first, or open its details manually." >&2
+    fi
 else
-    echo "Note: Could not find info button via accessibility." >&2
-    echo "If item was just selected, the info panel may already be visible," >&2
-    echo "or you may need to click the (i) button manually on the map popup." >&2
+    exit "$rc"
 fi
 
-# Capture screenshot
 "$SCRIPT_DIR/fm-screenshot.sh" "$OUTPUT_PATH" >/dev/null
-
 echo "Screenshot: $OUTPUT_PATH"
-echo ""
-echo "Info panel actions (if visible):"
-echo "  - Play Sound: Click on the play button"
-echo "  - Directions: Opens Maps with directions"
-echo "  - Lost Mode: Enable to share contact info"

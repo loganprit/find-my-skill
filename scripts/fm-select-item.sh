@@ -1,40 +1,62 @@
 #!/bin/bash
-# Select an item by position in Find My sidebar
-# Usage: fm-select-item.sh <position> [people|devices|items]
-# Position: 1 = first item, 2 = second, etc.
+# Select a sidebar entry in Find My by position or name
+# Usage: fm-select-item.sh <position|name> [people|devices|items]
+# Position: 1 = first entry, 2 = second, etc. A name matches case-insensitively
+# against the entry's label and must match exactly one entry.
 
 set -euo pipefail
-
-POSITION="${1:?Usage: fm-select-item.sh <position> [people|devices|items]}"
-TAB="${2:-items}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/fm-lib.bash"
 
-# Set bridge socket path - expand $HOME if present in value
-PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET:-\$HOME/Library/Application Support/OpenClaw/bridge.sock}"
-PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET//\$HOME/$HOME}"
-export PEEKABOO_BRIDGE_SOCKET
+WHICH="${1:?Usage: fm-select-item.sh <position|name> [people|devices|items]}"
+TAB="${2:-items}"
 
-# Validate position is a 1-based decimal integer (0 would click the tab bar).
-# 10# reads zero-padded input like 08 as decimal, not octal.
-if ! [[ "$POSITION" =~ ^[0-9]+$ ]] || (( 10#$POSITION < 1 )); then
-    echo "Error: Position must be a positive integer (1, 2, 3, ...)" >&2
+# All digits is a 1-based position; 10# reads zero-padded input like 08 as
+# decimal, not octal. Anything else is a name.
+if [[ "$WHICH" =~ ^[0-9]+$ ]]; then
+    if (( 10#$WHICH < 1 )); then
+        echo "Error: Position must be a positive integer (1, 2, 3, ...)" >&2
+        exit 1
+    fi
+    WHICH=$((10#$WHICH))
+elif [[ ! "$WHICH" =~ [^[:space:]] ]]; then
+    echo "Error: Give a position (1, 2, 3, ...) or part of an entry's name" >&2
     exit 1
 fi
-POSITION=$((10#$POSITION))
 
-# Switch to the requested tab
 "$SCRIPT_DIR/fm-tab.sh" "$TAB" >/dev/null
-sleep 0.3
+sleep 0.5
 
-# Calculate Y coordinate based on position
-# Sidebar items start around y=120, with ~54px spacing
-SIDEBAR_X=150
-FIRST_ITEM_Y=120
-ITEM_SPACING=54
+win=$(fm_window 2>/dev/null)
+rows=$(fm_rows "$win")
+if [ -z "$rows" ]; then
+    echo "Error: No entries found in the $TAB tab." >&2
+    exit 1
+fi
 
-rel_y=$((FIRST_ITEM_Y + (POSITION - 1) * ITEM_SPACING))
+if [[ "$WHICH" =~ ^[0-9]+$ ]]; then
+    match=$(awk -F '\t' -v p="$WHICH" '$1 == p' <<<"$rows")
+else
+    # Case-insensitive, with curly apostrophes (Find My uses ’) folded to '.
+    norm() { sed -e "s/’/'/g" -e "s/‘/'/g" | tr '[:upper:]' '[:lower:]'; }
+    key=$(norm <<<"$WHICH")
+    match=$(while IFS=$'\t' read -r p t l; do
+        if [[ "$(norm <<<"$l")" == *"$key"* ]]; then printf '%s\t%s\t%s\n' "$p" "$t" "$l"; fi
+    done <<<"$rows")
+fi
 
-# Click on the item
-"$SCRIPT_DIR/fm-click.sh" "$SIDEBAR_X" "$rel_y"
+count=$(grep -c . <<<"$match" || true)
+if [ "$count" -ne 1 ]; then
+    if [ "$count" -eq 0 ]; then
+        echo "Error: No $TAB entry matches '$WHICH'." >&2
+    else
+        echo "Error: '$WHICH' matches $count $TAB entries; use a position or a longer name." >&2
+    fi
+    echo "Entries:" >&2
+    cut -f1,3 <<<"$rows" | sed 's/\t/. /' >&2
+    exit 1
+fi
 
-echo "Selected item #$POSITION in $TAB tab"
+IFS=$'\t' read -r pos token label <<<"$match"
+fm_click_token "$win" "$token"
+echo "Selected #$pos in $TAB tab: $label"
