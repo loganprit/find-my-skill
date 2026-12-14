@@ -126,17 +126,24 @@ fm_tab() {
     fm_click_token "$1" "$token"
 }
 
-# fm_row_action <window_json> <action>: run a custom action (such as "Play" or
-# "Open Details") on the one sidebar entry that publishes it. Find My publishes
-# them only on the selected entry. Returns 3 when no entry or more than one
-# publishes it, or the click's status when the action fails.
+# fm_row_action <window_json> <action> [position]: run a custom action (such as
+# "Play" or "Open Details") on the one sidebar entry that publishes it. Find My
+# publishes them only on the selected entry. With a position, that entry must be
+# the position-th one, so a selection that hasn't taken effect yet can't send the
+# action to the previously selected entry. Returns 3 when no entry or more than
+# one publishes it, 4 when it is on another entry, or the click's status when
+# the action fails.
 fm_row_action() {
-    local state snap idx
+    local state snap hits idx
     state=$(fm_state "$1") || return
     snap=$(jq -r '.snapshot_id' <<<"$state") || return
-    idx=$(jq -r '.tree_markdown' <<<"$state" | grep 'id=ListEntityRow' |
-        grep -F "custom_actions=[" | grep -E "[[,]\"$2\"[],]" | sed -nE 's/^ *- \[([0-9]+)\].*/\1/p')
-    [ "$(grep -c . <<<"$idx")" -eq 1 ] || return 3
+    hits=$(jq -r '.tree_markdown' <<<"$state" | grep 'id=ListEntityRow' | awk '{ print NR "\t" $0 }' |
+        grep -F "custom_actions=[" | grep -E "[[,]\"$2\"[],]" || true)
+    [ "$(grep -c . <<<"$hits")" -eq 1 ] || return 3
+    if [ -n "${3:-}" ] && [ "$(cut -f1 <<<"$hits")" != "$3" ]; then
+        return 4
+    fi
+    idx=$(cut -f2- <<<"$hits" | sed -nE 's/^ *- \[([0-9]+)\].*/\1/p')
     fm_click_token "$1" "$snap:$idx" "$2"
 }
 

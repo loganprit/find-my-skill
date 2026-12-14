@@ -272,6 +272,17 @@ expect_rc "play-sound with failing Play action" 17
 expect_err "play-sound with failing Play action" "click injection denied"
 check "play-sound with failing Play action: doesn't claim it started" not_grep "Started Play" <<<"$OUT"
 
+# Play sits on Suitcase (row 2). Asking for row 1 must not play Suitcase.
+run sound-wrongrow fm-play-sound.sh 1
+no_sound "play-sound when Play is on another entry"
+expect_err "play-sound when Play is on another entry" "different entry than #1"
+
+FM_TEST_FAIL_IMAGE=1 run sound-noshot fm-play-sound.sh suitcase
+expect_rc "play-sound with Play but no screenshot" 0
+expect_click "play-sound with Play but no screenshot" '"action":"Play"'
+expect_out "play-sound with Play but no screenshot" "Started Play"
+expect_err "play-sound with Play but no screenshot" "Reference screenshot failed"
+
 FM_TEST_TREE="$NO_ACTIONS" run nosound fm-play-sound.sh 1
 no_sound "play-sound without Play"
 expect_shot "play-sound without Play"
