@@ -3,23 +3,12 @@
 # Usage: fm-screenshot.sh [output_path]
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/fm-lib.bash"
 
-OUTPUT_PATH="${1:-${FM_OUTPUT_DIR:-/tmp}/findmy.png}"
+OUTPUT_PATH="${1:-$OUTPUT_DIR/findmy.png}"
+case "$OUTPUT_PATH" in /*) ;; *) OUTPUT_PATH="$PWD/$OUTPUT_PATH" ;; esac
 
-# Set bridge socket path - expand $HOME if present in value
-PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET:-\$HOME/Library/Application Support/OpenClaw/bridge.sock}"
-PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET//\$HOME/$HOME}"
-export PEEKABOO_BRIDGE_SOCKET
-
-# Get window ID (--app flag hangs, so we use --window-id)
-window_id=$(peekaboo window list --app "Find My" --json 2>/dev/null | jq -r '(.data.windows[0].window_id // .windows[0].window_id) // empty')
-
-if [ -z "$window_id" ]; then
-    echo "Error: Find My window not found. Is the app open?" >&2
-    exit 1
-fi
-
-# Capture using window ID
-peekaboo image --window-id "$window_id" --path "$OUTPUT_PATH"
+win=$(fm_window)
+fm_capture "$win" "$OUTPUT_PATH" >/dev/null
 
 echo "$OUTPUT_PATH"

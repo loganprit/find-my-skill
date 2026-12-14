@@ -1,30 +1,29 @@
 #!/bin/bash
-# List items in a Find My tab
+# List entries in a Find My tab
 # Usage: fm-list.sh [people|devices|items]
-# Note: Find My's accessibility tree doesn't expose item names reliably.
-#       This script captures a screenshot for visual inspection.
+# Prints each sidebar entry with its position and captures a screenshot.
 
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/fm-lib.bash"
 
 TAB="${1:-items}"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OUTPUT_DIR="${FM_OUTPUT_DIR:-/tmp}"
 
-# Set bridge socket path - expand $HOME if present in value
-PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET:-\$HOME/Library/Application Support/OpenClaw/bridge.sock}"
-PEEKABOO_BRIDGE_SOCKET="${PEEKABOO_BRIDGE_SOCKET//\$HOME/$HOME}"
-export PEEKABOO_BRIDGE_SOCKET
-
-# Switch to the requested tab
 "$SCRIPT_DIR/fm-tab.sh" "$TAB" >/dev/null
-sleep 0.3
+sleep 0.5
 
-# Capture screenshot
-timestamp=$(date +%s)
-output_path="$OUTPUT_DIR/findmy-${TAB}-list-${timestamp}.png"
+win=$(fm_window 2>/dev/null)
+rows=$(fm_rows "$win")
+
+output_path="$OUTPUT_DIR/findmy-${TAB}-list-$(date +%s).png"
 "$SCRIPT_DIR/fm-screenshot.sh" "$output_path" >/dev/null
 
-echo "Screenshot saved: $output_path"
+if [ -n "$rows" ]; then
+    echo "Entries in the $TAB tab:"
+    cut -f1,3 <<<"$rows" | sed 's/\t/. /'
+else
+    echo "No entries were exposed through accessibility; inspect the screenshot."
+fi
 echo ""
-echo "Sidebar names aren't exposed via accessibility; read them from the screenshot."
-echo "Then select by 1-based position: fm-locate.sh <position> $TAB"
+echo "Screenshot saved: $output_path"
+echo "Next: fm-locate.sh <position|name> ${TAB}"

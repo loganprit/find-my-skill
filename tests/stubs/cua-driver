@@ -1,0 +1,77 @@
+#!/bin/bash
+# Fake cua-driver for tests: answers `cua-driver call <tool> <json>` with the
+# response shapes cua-driver 0.73.7 returns for Find My on macOS. Logs each call
+# as "<tool> <json>" to $FM_TEST_LOG.
+#   $FM_TEST_WINDOW    "none" = no Find My window; "sheet" = a details sheet is
+#                      open until its Close button (s00000002:11) is clicked;
+#                      "indicator" = a large window-sharing indicator is listed
+#   $FM_TEST_TREE      markdown tree to return instead of the default sidebar
+#   $FM_TEST_ELEMENTS  JSON array of extra elements for tree_format "elements"
+#   $FM_TEST_FAIL_CLICK  a click whose JSON contains this string fails (exit 17)
+#   $FM_TEST_FAIL_IMAGE  when set, every capture fails (exit 19)
+# shellcheck disable=SC1112 # the curly apostrophes match Find My's own labels
+set -euo pipefail
+[ "${1:-}" = call ] || { echo "stub: only 'call' is supported" >&2; exit 64; }
+tool="$2" args="${3:-{\}}"
+printf '%s %s\n' "$tool" "$args" >> "$FM_TEST_LOG"
+
+sheet_open() {
+    [ "${FM_TEST_WINDOW:-}" = sheet ] && ! grep -q '^click .*"element_token":"s00000002:11"' "$FM_TEST_LOG"
+}
+
+ROWS='- [0] AXWindow "Find My" [id=SceneWindow actions=[raise]]
+  - [1] AXHeading (Items) [actions=[press,cancel]]
+  - [4] AXButton (Logan’s Backpack · Nearby · Home · Now) [id=ListEntityRow actions=[press,cancel]]
+  - [5] AXButton (Logan’s Suitcase · Home · Nearby · E Bridgefield Dr · Now) [id=ListEntityRow actions=[press,cancel] custom_actions=["Open Details","Directions","Play"]]
+  - [6] AXButton (Water Bottle · Nearby · Home · 31 min. ago) [id=ListEntityRow actions=[press,cancel]]
+  - [7] AXButton (Logan’s AirPods Pro · Nearby · Home · Now) [id=ListEntityRow actions=[press,cancel]]
+  - [8] AXButton (Logan’s AirPods Pro 3 · Nearby · Home · Now) [id=ListEntityRow actions=[press,cancel]]
+  - [9] AXTabGroup [actions=[press,cancel]]'
+SHEET='- [0] AXWindow "Find My" [id=SceneWindow actions=[raise]]
+  - [8] AXSheet [actions=[raise]]
+    - [9] AXStaticText (Logan’s Wallet) [actions=[press,cancel]]
+    - [11] AXButton (close) [id=Close actions=[press,cancel]]'
+
+case "$tool" in
+  list_windows)
+    case "${FM_TEST_WINDOW:-}" in
+      none) echo '{"windows":[]}' ;;
+      *)
+        main='{"pid":77,"window_id":4242,"title":"Find My","is_on_screen":true,"z_index":0,"bounds":{"x":100,"y":200,"width":900,"height":700}}'
+        extra=''
+        if sheet_open; then
+          extra=',{"pid":77,"window_id":5151,"title":"Untitled","is_on_screen":true,"z_index":1,"bounds":{"x":250,"y":240,"width":620,"height":680}}'
+        elif [ "${FM_TEST_WINDOW:-}" = indicator ]; then
+          extra=',{"pid":77,"window_id":6161,"kind":"window_sharing_indicator","is_on_screen":true,"z_index":9,"bounds":{"x":0,"y":0,"width":2000,"height":2000}}'
+        fi
+        echo "{\"windows\":[$main$extra]}" ;;
+    esac ;;
+  get_window_state)
+    if [ "$(jq -r '.include_accessibility_tree' <<<"$args")" = false ]; then
+      if [ -n "${FM_TEST_FAIL_IMAGE:-}" ]; then echo "Error: capture failed" >&2; exit 19; fi
+      path=$(jq -r '.screenshot_out_file // empty' <<<"$args")
+      if [ "$(jq -r '.window_id' <<<"$args")" != 4242 ] || [ -z "$path" ]; then
+        echo "Error: capture needs window_id 4242 and screenshot_out_file" >&2; exit 64
+      fi
+      : > "$path"
+      echo '{"capture_id":"cap1","screenshot_width":1800,"window_bounds":{"x":100,"y":200,"width":900,"height":700}}'
+    elif [ "$(jq -r '.tree_format // empty' <<<"$args")" = elements ]; then
+      tabs='[]'
+      sheet_open || tabs='[{"element_token":"s00000001:16","role":"AXRadioButton","label":"People","actions":["AXPress"]},
+                    {"element_token":"s00000001:17","role":"AXRadioButton","label":"Devices","actions":["AXPress"]},
+                    {"element_token":"s00000001:18","role":"AXRadioButton","label":"Items","actions":["AXPress"]},
+                    {"element_token":"s00000001:19","role":"AXRadioButton","label":"Me","actions":["AXPress"]}]'
+      jq -nc --argjson t "$tabs" --argjson e "${FM_TEST_ELEMENTS:-[]}" '{snapshot_id: "s00000001", elements: ($t + $e)}'
+    else
+      tree="${FM_TEST_TREE:-$ROWS}"
+      sheet_open && tree="$SHEET"
+      jq -nc --arg t "$tree" '{snapshot_id: "s00000002", tree_markdown: $t}'
+    fi ;;
+  click)
+    if [ -n "${FM_TEST_FAIL_CLICK:-}" ] && [[ "$args" == *"$FM_TEST_FAIL_CLICK"* ]]; then
+      echo "Error: click injection denied" >&2
+      exit 17
+    fi
+    echo '{"route":"accessibility"}' ;;
+  *) echo "stub: unexpected tool $tool" >&2; exit 64 ;;
+esac
